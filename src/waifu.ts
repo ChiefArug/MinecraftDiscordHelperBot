@@ -54,3 +54,10 @@ export const query = async <T extends object>(q: string, variables: Record<strin
 	error('WAIFU', 'Unknown GraphQL response: ' + JSON.stringify(body));
 	return 'ErrorType: UnknownResponse\n' + thisIsAnExWAIFU;
 };
+
+export const ping = async (): Promise<number> => {
+	const start = performance.now();
+	await fetch(URL);
+	const end = performance.now();
+	return end - start;
+}

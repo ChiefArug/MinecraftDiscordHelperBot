@@ -24,3 +24,10 @@ export const mrModInfos = async (ids: string[]): Promise<ModrinthProject[]> => {
 		.then(checkSuccess('Modrinth'))
 		.then((res) => res.json());
 }
+
+export const ping = async (): Promise<number> => {
+	const start = performance.now();
+	await fetch(URL)
+	const end = performance.now();
+	return end - start;
+}

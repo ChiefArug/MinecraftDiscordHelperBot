@@ -35,3 +35,10 @@ export const cfModInfos = async (ids: number[]): Promise<{data: CurseForgeProjec
 		.then(checkSuccess('CurseForge'))
 		.then(async (res) => res.json());
 };
+
+export const ping = async (): Promise<number> => {
+	const start = performance.now();
+	await fetch(URL)
+	const end = performance.now();
+	return end - start;
+}

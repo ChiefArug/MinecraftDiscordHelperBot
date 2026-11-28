@@ -202,3 +202,10 @@ function getOptionGetter<O extends CommandOptions>(options: CommandOption<O>[], 
 export function textResult(error: string): CommandResult {
 	return { error };
 }
+
+export const ping = async (): Promise<number> => {
+	const start = performance.now();
+	await fetch('https://discord.com/api')
+	const end = performance.now();
+	return end - start;
+}
