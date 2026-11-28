@@ -1,4 +1,4 @@
-import { Command, type CommandResult, errorResult, type OptionGetter } from './command.ts';
+import { Command, type CommandResult, textResult, type OptionGetter } from './command.ts';
 import type { CommandOptions } from './discord.ts';
 import { query } from '../waifu.ts';
 import type { Labrinth } from '@modrinth/api-client';
@@ -46,11 +46,11 @@ export abstract class SearchCommand<O extends CommandOptions> extends Command<O>
 
 	protected async executeImpl(env: Env, getOption: OptionGetter<O>, id: string): Promise<CommandResult> {
 		const variables = this.parseOptions(getOption);
-		if (typeof variables === 'string') return errorResult(variables);
+		if (typeof variables === 'string') return textResult(variables);
 
 		const result = await query<{ gameVersions: GameVersion[] }>(this.getQuery(), variables);
 
-		if (typeof result === 'string') return errorResult(result);
+		if (typeof result === 'string') return textResult(result);
 
 		const mods: ModMap = new ModMap();
 		for (const gameVersion of result.gameVersions) {
@@ -74,7 +74,7 @@ export abstract class SearchCommand<O extends CommandOptions> extends Command<O>
 			}
 		}
 
-		if (mods.isEmpty()) return errorResult(`No mods found!`);
+		if (mods.isEmpty()) return textResult(`No mods found!`);
 
 		// TODO: another query to waifu to fetch jij parent info
 		const [mrModInfo, { data: cfModInfo }] = await Promise.all([mrModInfos(mods.getModrinthIds()), cfModInfos(mods.getCurseForgeIds())]);

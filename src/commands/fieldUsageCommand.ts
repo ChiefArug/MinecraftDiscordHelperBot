@@ -1,4 +1,4 @@
-import { Command, type CommandResult, errorResult, type OptionGetter, type StringArg } from '../lib/command.ts';
+import { Command, type CommandResult, textResult, type OptionGetter, type StringArg } from '../lib/command.ts';
 import { CommandOptionType } from '../lib/discord.ts';
 import { query } from '../waifu.ts';
 import type { Labrinth } from '@modrinth/api-client';
@@ -78,23 +78,23 @@ export class FieldUsageCommand extends Command<Args> {
 		const field = getOption('field');
 		const versionArg = getOption('version');
 		const loaderArg = getOption('modloader') as ListEntries<typeof Loaders> | undefined;
-		if (!clazz || !field || !versionArg || !loaderArg) return errorResult('class, field, version and modloader parameters are required!');
-		if (!Loaders.includes(loaderArg)) return errorResult('Unknown loader `' + loaderArg + '`. Try one of: `' + Loaders.join('`,`') + '`');
+		if (!clazz || !field || !versionArg || !loaderArg) return textResult('class, field, version and modloader parameters are required!');
+		if (!Loaders.includes(loaderArg)) return textResult('Unknown loader `' + loaderArg + '`. Try one of: `' + Loaders.join('`,`') + '`');
 
 		const result = await query<{
 			gameVersion: GameVersion;
 		}>(FieldUsages, { class: clazz, field: field, loader: loaderArg, version: versionArg });
 
-		if (typeof result === 'string') return errorResult(result);
+		if (typeof result === 'string') return textResult(result);
 
 		const mods: ModMap = new ModMap();
 		const { loader, version } = result.gameVersion;
 		const loaderVersion: LoaderVersion = [loader, version];
 		let foundClass = result.gameVersion.class;
-		if (foundClass === undefined || foundClass === null) return errorResult('Class not found');
+		if (foundClass === undefined || foundClass === null) return textResult('Class not found');
 
 		let fields = foundClass.fields;
-		if (fields.length === 0) return errorResult('Class field found');
+		if (fields.length === 0) return textResult('Class field found');
 		if (fields.length > 1) console.warn(`Multiple fields found for ${clazz}.${field} of types ${fields.map(f => f.type).join(', ')}`);
 
 		const fieldReferences = (fields.length === 1 ? fields[0] : max(fields, f => f.references.length)).references;
@@ -119,7 +119,7 @@ export class FieldUsageCommand extends Command<Args> {
 			extra(className);
 		}
 
-		if (mods.isEmpty()) return errorResult(`No mods found!`);
+		if (mods.isEmpty()) return textResult(`No mods found!`);
 
 		const [mrModInfo, { data: cfModInfo }] = await Promise.all([mrModInfos(mods.getModrinthIds()), cfModInfos(mods.getCurseForgeIds())]);
 

@@ -1,12 +1,13 @@
 import { type CommandInteraction, type CommandOption, type CommandOptions, CommandOptionType, type CommandOptionTypeT, InteractionContextType } from './discord.ts';
 
-import { AckResponse, ComponentResponse, InteractionResponse, MessageResponse } from './response.ts';
+import { AckResponse, ComponentResponse, MessageResponse } from './response.ts';
 import { Component, TextComponent } from './component.ts';
 import { commandResultKey, saveToCache } from './cache.ts';
 import { countPages, getPage, makePaginationButtons } from './pagination.ts';
 import { ModInfoComponent } from './extraComponents.ts';
 import type { FinishedModInfo } from './modInfo.ts';
 import { error, errorResponse, extractStack } from './error.ts';
+import { sleep } from './util.ts';
 
 export type OptionKey<O extends CommandOptions> = keyof O & string;
 
@@ -104,62 +105,39 @@ export abstract class Command<O extends CommandOptions> {
 	 */
 	// TODO: refactor so this takes a single object that can be split out for the different params (so i can add stuff to it without breaking thigns)
 	//  object needs to have a way to submit stuff to be awaited after we return a response.
-	protected abstract executeImpl(
-		env: Env,
-		getOption: OptionGetter<O>,
-		id: string,
-	): Promise<CommandResult>;
+	protected abstract executeImpl(env: Env, getOption: OptionGetter<O>, id: string): Promise<CommandResult>;
 
 	/**
 	 * Execute this command from the provided interaction information and environment variables
 	 * @param int The interaction parsed from Discord
 	 * @param env Environment variables
 	 * @param ctx Context of the request
+	 * @return The interaction response to respond with immediately, or undefined if the response was sent elsewhere
 	 */
-	execute(int: CommandInteraction<O>, env: Env, ctx: ExecutionContext<any>): Promise<InteractionResponse> {
+	async execute(int: CommandInteraction<O>, env: Env, ctx: ExecutionContext<any>): Promise<void> {
 		const optionGetter: OptionGetter<O> = getOptionGetter(this.options, int);
 
+		let finisher = new AbortController();
+
 		const base = `https://discord.com/api/v10/webhooks/${env.DISCORD_APPLICATION_ID}/${int.token}`;
+
+		const callback = new URL(`https://discord.com/api/v10/interactions/${int.id}/${int.token}/callback`);
+		await fetch(new AckResponse().request(callback));
 		// this block executes the command, then tries to gracefully deal with any errors.
 		// it is not awaited, instead it is passed to CF to finish after the response is returned, and will time out after 30s.
 		ctx.waitUntil(
 			this.executeImpl(env, optionGetter, int.id)
 				// first stage, basic response. both success and errors edit the original message
 				.then(
-					(result) => {
-						const componentResult: Component[] = [];
-						if ('error' in result) componentResult.push(new TextComponent(result.error));
-						else if ('components' in result) componentResult.push(...result.components);
-						else {
-							const { index, modInfos, metadata } = result;
-							const components = modInfos.map((mi, i) => new ModInfoComponent(mi, i));
-							componentResult.push(...getPage(components, 1));
-							const maxPage = countPages(components);
-
-							if (index !== undefined) ctx.waitUntil(saveToCache({ index, modInfos, metadata }, commandResultKey(int.id)));
-
-							if (componentResult.length != components.length) {
-								// add pagination if needed
-								componentResult.push(makePaginationButtons(this.name, int.id, 1, maxPage, 0));
-							}
-						}
-
-						return fetch(new ComponentResponse(componentResult).request(new URL(base + '/messages/@original'), 'PATCH'));
-					},
-					(err) => {
-						const message = errorResponse(int.id, extractStack(err), int);
-						return fetch(
-							new MessageResponse(message).request(
-								new URL(base + '/messages/@original'),
-								'PATCH',
-							),
-						);
-					},
+					(result) => this.buildResponse(result, ctx, int, base),
+					(err) =>
+						new MessageResponse(errorResponse(int.id, extractStack(err), int)).request(new URL(base + '/messages/@original'), 'PATCH')
 				)
+				.then(fetch)
 				// second stage, more error handling. will send a new message rather than try edit the original response
 				.then((res) => {
 					if (res.status !== 200) {
-						return res.text().then(txt => {
+						return res.text().then((txt) => {
 							const message = errorResponse(int.id, txt, int);
 							return fetch(new MessageResponse(message).request(new URL(base), 'POST'));
 						});
@@ -167,12 +145,38 @@ export abstract class Command<O extends CommandOptions> {
 				})
 				.catch((err) => {
 					error(int.id, extractStack(err), int);
+				})
+				.then(() => {
+					finisher.abort();
 				}),
 		);
 
-		// TODO: consider delaying this by a bit (~30s?) and sending the ack through a webhook, and changing this to the other response for when its acknowledged another way
-		//immediately return an ack response
-		return Promise.resolve(new AckResponse());
+
+		// Delay by a while so we get more execution time
+		await sleep(120_000, finisher.signal).catch(_ => {});
+		// TODO: add snarky edits
+	}
+
+	private buildResponse(result: CommandResult, ctx: ExecutionContext<any>, int: CommandInteraction<any>, base: string) {
+		const componentResult: Component[] = [];
+
+		if ('error' in result) componentResult.push(new TextComponent(result.error));
+		else if ('components' in result) componentResult.push(...result.components);
+		else {
+			const { index, modInfos, metadata } = result;
+			const components = modInfos.map((mi, i) => new ModInfoComponent(mi, i));
+			componentResult.push(...getPage(components, 1));
+			const maxPage = countPages(components);
+
+			if (index !== undefined) ctx.waitUntil(saveToCache({ index, modInfos, metadata }, commandResultKey(int.id)));
+
+			if (componentResult.length != components.length) {
+				// add pagination if needed
+				componentResult.push(makePaginationButtons(this.name, int.id, 1, maxPage, 0));
+			}
+		}
+
+		return new ComponentResponse(componentResult).request(new URL(base + '/messages/@original'), 'PATCH');
 	}
 }
 
@@ -195,6 +199,6 @@ function getOptionGetter<O extends CommandOptions>(options: CommandOption<O>[], 
 	return getOption;
 }
 
-export function errorResult(error: string): CommandResult {
+export function textResult(error: string): CommandResult {
 	return { error };
 }

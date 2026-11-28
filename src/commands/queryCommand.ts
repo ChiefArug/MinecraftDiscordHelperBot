@@ -1,6 +1,6 @@
 import { CommandOptionType } from '../lib/discord.ts';
 import { query } from '../waifu.ts';
-import { errorResult, Command, type CommandResult, type OptionGetter, type StringArg } from '../lib/command.ts';
+import { textResult, Command, type CommandResult, type OptionGetter, type StringArg } from '../lib/command.ts';
 
 export class QueryCommand extends Command<StringArg<'query'>> {
 	constructor(name: string, description: string) {
@@ -18,9 +18,9 @@ export class QueryCommand extends Command<StringArg<'query'>> {
 
 	protected async executeImpl(_e: Env, getOption: OptionGetter<StringArg<'query'>>, id: string): Promise<CommandResult> {
 		const q = getOption('query');
-		if (!q) return errorResult('Query was null!');
+		if (!q) return textResult('Query was null!');
 		const queryResult = await query(q);
 		//TODO: respond with file if too large
-		return errorResult(`\`\`\`json\n${JSON.stringify(queryResult, null, 1)}\`\`\``);
+		return textResult(`\`\`\`json\n${JSON.stringify(queryResult, null, 1)}\`\`\``);
 	}
 }

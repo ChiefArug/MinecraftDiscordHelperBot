@@ -24,6 +24,7 @@ import {
 import { getPage, makePaginationButtons } from './lib/pagination.ts';
 import { ModInfoComponent } from './lib/extraComponents.ts';
 import { checkSuccess, pairInRange } from './lib/util.ts';
+import { error } from './lib/error.ts';
 
 // TODO: REFACTOR COMMAND DELEGATION SYSTEM. Maybe genrify it so you just give it query and list of params?
 // TODO: logging framework so that i can search logs better.
@@ -70,12 +71,15 @@ export default {
 				}
 
 				const message = (await request.json()) as Interaction;
-				const response = (r: InteractionResponse) => r.response();
+				const response = (r: InteractionResponse | undefined) => (r === undefined ? new Response(null, { status: 202 }) : r.response());
 				switch (message.type) {
 					case InteractionType.PING:
 						return handlePing().response();
 					case InteractionType.APPLICATION_COMMAND:
-						return await handleCommand(message, env, ctx).then(response);
+						return await handleCommand(message, env, ctx).catch(r => {
+							error('unknown command handling error', r, message);
+							return undefined;
+						}).then(response);
 					case InteractionType.MESSAGE_COMPONENT:
 						switch (message.data.component_type) {
 							case InteractiveComponentType.BUTTON:
@@ -101,12 +105,14 @@ function handlePing(): InteractionResponse {
 	return new PingResponse();
 }
 
-async function handleCommand(message: CommandInteraction<any>, env: Env, ctx: ExecutionContext<any>): Promise<InteractionResponse> {
+async function handleCommand(message: CommandInteraction<any>, env: Env, ctx: ExecutionContext<any>): Promise<InteractionResponse | undefined> {
 	const { name } = message.data;
 	const command = COMMANDS[name];
 
 	if (command) {
-		return await command.execute(message, env, ctx);
+		// commands handle returning everything themselves
+		await command.execute(message, env, ctx);
+		return undefined;
 	} else {
 		console.warn(`Unknown command ${name}`);
 		return new MessageResponse('Command not implemented yet!');

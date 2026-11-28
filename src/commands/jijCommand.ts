@@ -1,6 +1,6 @@
 import { CommandOptionType } from '../lib/discord.ts';
 import type { Mod } from '../graphql/graphql.ts';
-import { type BoolArg, errorResult, type OptionGetter, type StringArg } from '../lib/command.ts';
+import { type BoolArg, textResult, type OptionGetter, type StringArg } from '../lib/command.ts';
 import { first, regexEscape } from '../lib/util.ts';
 import type { FilledModInfo } from '../lib/modInfo.ts';
 import { SearchCommand } from '../lib/searchCommand.ts';
@@ -62,7 +62,7 @@ export class JijCommand extends SearchCommand<Args> {
 
 	protected parseOptions(getOption: OptionGetter<Args>): string | Record<string, any> {
 		const regex = this.getPattern(getOption);
-		if (regex === null) return errorResult('locator parameter is required!');
+		if (regex === null) return textResult('locator parameter is required!');
 		return { predicate: { matches: regex } }
 	}
 

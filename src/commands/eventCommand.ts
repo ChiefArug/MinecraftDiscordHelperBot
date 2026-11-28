@@ -1,4 +1,4 @@
-import { Command, type CommandResult, errorResult, type OptionGetter, type StringArg } from '../lib/command.ts';
+import { Command, type CommandResult, textResult, type OptionGetter, type StringArg } from '../lib/command.ts';
 import { CommandOptionType } from '../lib/discord.ts';
 import { query } from '../waifu.ts';
 import type { Labrinth } from '@modrinth/api-client';
@@ -76,8 +76,8 @@ export class EventCommand extends Command<Args> {
 		const event = getOption('event');
 		const versionArg = getOption('version');
 		const loaderArg = getOption('modloader') as ListEntries<typeof Loaders> | undefined;
-		if (!event || !versionArg || !loaderArg) return errorResult('event, version and modloader parameters are required!');
-		if (!(Loaders.includes(loaderArg))) return errorResult('Unknown loader `' + loaderArg + '`. Try one of: `' + Loaders.join('`,`') + '`');
+		if (!event || !versionArg || !loaderArg) return textResult('event, version and modloader parameters are required!');
+		if (!(Loaders.includes(loaderArg))) return textResult('Unknown loader `' + loaderArg + '`. Try one of: `' + Loaders.join('`,`') + '`');
 
 		const result = await query<{ gameVersion: GameVersion }>(MethodDescriptors, {
 			event: `(L${event};)V`,
@@ -86,7 +86,7 @@ export class EventCommand extends Command<Args> {
 		});
 
 		if (typeof result === 'string')
-			return errorResult(result);
+			return textResult(result);
 
 		const mods: ModMap = new ModMap();
 		const { loader, version } = result.gameVersion;
@@ -110,7 +110,7 @@ export class EventCommand extends Command<Args> {
 			node.methods.forEach(method => extra(`\`${node.name.split('/').pop()}#${method.name}\``));
 		}
 
-		if (mods.isEmpty()) return errorResult(`No mods found!`);
+		if (mods.isEmpty()) return textResult(`No mods found!`);
 
 		const [mrModInfo, { data: cfModInfo }] = await Promise.all([mrModInfos(mods.getModrinthIds()), cfModInfos(mods.getCurseForgeIds())]);
 

@@ -38,8 +38,6 @@ export abstract class InteractionResponse {
 	}
 
 	request(target: URL, method: 'POST' | 'PATCH' = 'POST'): Request {
-		if (target.pathname.endsWith('callback') || target.pathname.endsWith('callback/'))
-			throw new Error('Cannot send InteractionResponse as request to callback endpoint!');
 		return new Request(target, { method: method, body: JSON.stringify(this.body.data), headers: this.headers });
 	}
 }
@@ -47,6 +45,9 @@ export abstract class InteractionResponse {
 export class AckResponse extends InteractionResponse {
 	constructor() {
 		super({ type: InteractionResponseType.DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE });
+	}
+	request(target: URL, method: 'POST' | 'PATCH' = 'POST'): Request {
+		return new Request(target, { method: method, body: JSON.stringify(this.body), headers: this.headers });
 	}
 }
 
