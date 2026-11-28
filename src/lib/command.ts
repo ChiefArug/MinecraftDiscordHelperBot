@@ -205,7 +205,7 @@ export function textResult(error: string): CommandResult {
 
 export const ping = async (): Promise<number> => {
 	const start = performance.now();
-	await fetch('https://discord.com/api')
+	await fetch('https://discord.com/api?cachebuster=' + start);
 	const end = performance.now();
 	return end - start;
 }

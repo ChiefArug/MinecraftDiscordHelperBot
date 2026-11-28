@@ -38,7 +38,7 @@ export const cfModInfos = async (ids: number[]): Promise<{data: CurseForgeProjec
 
 export const ping = async (): Promise<number> => {
 	const start = performance.now();
-	await fetch(URL)
+	await fetch(URL + '?cachebuster=' + start);
 	const end = performance.now();
 	return end - start;
 }
