@@ -10,7 +10,7 @@ const statusMeanings = {
 	522: 'Timed out',
 } as Record<number, string>;
 
-const meaning = (n: number) => n in statusMeanings ? statusMeanings[n] : n;
+const meaning = (n: number) => n in statusMeanings ? statusMeanings[n] : `Status ${n}`;
 
 /**
  * Query WAIFU's GraphQL API
@@ -36,7 +36,7 @@ export const query = async <T extends object>(q: string, variables: Record<strin
 			'WAIFU',
 			`Unknown status code received: ${response.status} [${response.statusText}]. Body: ${await response.text().catch(r => `Couldn't decode body: ${r}`)}`,
 		);
-		return `ErrorType: Status ${meaning(response.status)}\n` + thisIsAnExWAIFU;
+		return `ErrorType: ${meaning(response.status)}\n` + thisIsAnExWAIFU;
 	}
 
 	const body = (await response.json().catch(() => ({ error: 'Response is not JSON.' }))) as {

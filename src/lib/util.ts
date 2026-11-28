@@ -145,29 +145,41 @@ export const max: <T>(list: T[], extract?: (t: T) => number) => T = (list, extra
  */
 export const optionalIndex = <K extends string | number | symbol, V>(l: Record<K,V>, k: K | undefined): V | undefined => k ? l[k] : undefined;
 
-export const timeoutFetch = async (input: RequestInfo | URL, ms?: number, init?: RequestInit<RequestInitCfProperties>): Promise<Response> => {
-	const response = await timeout(fetch(input, init), ms ?? 60 * 1000);
-	return response ?? new Response(null, { status: 522, statusText: `Timed out (${ms}ms) while fetching` });
+/**
+ * Like {@link fetch} but with a timeout.
+ */
+export const timeoutFetch = async (input: RequestInfo | URL, ms: number, init?: RequestInit<RequestInitCfProperties>): Promise<Response> => {
+	const r: Response | undefined = await fetch(input, Object.assign({ signal: AbortSignal.timeout(ms) }, init)).catch(
+		(reason) =>
+			new Promise((res, rej) => {
+				// if we failed for any reason other than timing out, re-fail.
+				if (reason instanceof DOMException && reason.name === 'TimeoutError')
+					res(undefined)
+				else
+					rej(reason);
+			}),
+	);
+
+	return r ?? new Response(null, { status: 522, statusText: `Timed out (${ms}ms) while fetching` });
 }
 
 /**
  * Run a promise with a specified timeout.
+ *
+ * **WILL NOT INTERRUPT A PROMISE**
+ * The promise will continue to execute, however the wrapper promise around it will resolve early.
  * @param promise The promise to run with the timeout
  * @param ms Number of milliseconds before the operation is considered to have timed out
  * @return A promise that will reject with any errors `promise` rejects with, resolves to the value of `promise` if it resolved within the timeout or `undefined` if the timeout was reached.
  */
 export const timeout = async <T>(promise: Promise<T>, ms: number): Promise<T | undefined> => {
-	const aborter = new AbortController();
-
-	const timeout = setTimeout(() => aborter.abort('Timed out'), ms)
-	const r: T | undefined = await promise
-		.catch(reason => new Promise((res, rej) =>
-			// if we failed for any reason other than timing out, re-fail.
-			reason === 'Timed out' ?
-				res(undefined) :
-				rej(reason)
-		));
-	clearTimeout(timeout);
-
-	return r;
+	return new Promise((res, rej) => {
+		const aborter = AbortSignal.timeout(ms);
+		const aborted = () => res(undefined);
+		aborter.addEventListener('abort', aborted);
+		promise.then((r) => {
+			aborter.removeEventListener('abort', aborted);
+			res(r);
+		}, rej);
+	})
 }
